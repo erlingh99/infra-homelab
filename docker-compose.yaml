@@ -4,13 +4,15 @@ services:
   pihole:
     container_name: pihole
     image: pihole/pihole:latest
-    hostname: pihole
     network_mode: host
     environment:
       TZ: 'Europe/Oslo'
       FTLCONF_webserver_api_password: ${WEBSERVER_PASSWORD}
       FTLCONF_LOCAL_IPV4: ${HOST_IP}
       FTLCONF_webserver_port: 8080
+      FTLCONF_dns_reply_host_force4: 'true'
+      FTLCONF_dns_reply_host_IPv4: ${HOST_IP}
+      FTLCONF_webserver_domain: 'pihole.lan'
     volumes:
       - './etc-pihole:/etc/pihole'
       - './etc-dnsmasq.d:/etc/dnsmasq.d'
@@ -24,13 +26,14 @@ services:
     image: caddy:latest
     container_name: caddy
     restart: unless-stopped
-    dns:
-      - ${HOST_IP}
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HOST_IP}:80:80"   # only reachable on the LAN (or tailnet)
+      - "${HOST_IP}:443:443"
+      - "${HOST_IP}:443:443/udp"
     networks:
       - proxy
+    extra_hosts:
+      - "pihole:host-gateway"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -41,8 +44,6 @@ services:
     image: tailscale/tailscale:latest
     container_name: tailscale
     restart: unless-stopped
-    dns:
-      - ${HOST_IP}
     network_mode: host
     cap_add:
       - NET_ADMIN
@@ -62,12 +63,8 @@ services:
     container_name: copyparty
     restart: unless-stopped
     stop_grace_period: 15s
-    dns:
-      - ${HOST_IP}
     # run as the host user that owns COPYPARTY_ROOT
     user: "${COPYPARTY_UID:-1000}:${COPYPARTY_GID:-1000}"
-    ports:
-      - "3923:3923"
     networks:
       - proxy
     volumes:
@@ -93,3 +90,5 @@ networks:
   proxy:
     name: proxy
     driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-proxy

@@ -4,9 +4,10 @@
 	local_certs
 }
 
-# Route pihole to host networking
+# Route pihole to host networking, "pihole" maps to the host via extra_hosts
+# in the compose as it is on the host network
 pi.hole pihole.lan {
-	reverse_proxy 192.168.0.2:8080
+	reverse_proxy pihole:8080
 }
 
 leafy.lan {
